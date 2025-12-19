@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎅 Secret Santa Generator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="snowflakes" aria-hidden="true">
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+        <div class="snowflake">❅</div>
+        <div class="snowflake">❆</div>
+    </div>
+
+    <div class="container">
+        <h1>🎅 Secret Santa 🎄</h1>
+
+        <!-- Status Bar -->
+        <div id="status-bar" class="status-bar">
+            <span id="participant-status">Loading...</span>
+        </div>
+
+        <!-- Registration Section -->
+        <div id="register-section" class="section">
+            <h2>🎄 Join Secret Santa</h2>
+            <p class="hint">Register your name to participate in the Secret Santa gift exchange!</p>
+
+            <input type="text" id="register-name" placeholder="Enter your name..." class="input-field">
+            <input type="password" id="register-password" placeholder="Create a password (min 4 chars)..." class="input-field">
+
+            <button id="register-btn" class="btn primary">
+                🎁 Register
+            </button>
+
+            <div id="register-message" class="message hidden"></div>
+
+            <div class="divider">
+                <span>Already registered?</span>
+            </div>
+
+            <button id="go-to-login-btn" class="btn secondary">
+                🔓 Login to See Your Match
+            </button>
+
+            <button id="admin-panel-btn" class="btn secondary small">
+                🔧 Admin Panel
+            </button>
+        </div>
+
+        <!-- Login Section -->
+        <div id="login-section" class="section hidden">
+            <h2>🔓 Login</h2>
+            <p class="hint">Enter your credentials to see who you need to buy a gift for!</p>
+
+            <input type="text" id="login-name" placeholder="Enter your name..." class="input-field">
+            <input type="password" id="login-password" placeholder="Enter your password..." class="input-field">
+
+            <button id="login-btn" class="btn primary">
+                🎁 Reveal My Match
+            </button>
+
+            <div id="login-error" class="message hidden"></div>
+
+            <button id="back-to-register-btn" class="btn secondary">
+                ← Back to Registration
+            </button>
+        </div>
+
+        <!-- Reveal Section -->
+        <div id="reveal-section" class="section hidden">
+            <h2>🎉 Your Secret Santa Assignment</h2>
+            <div class="reveal-card">
+                <p class="greeting">Hello, <span id="giver-name"></span>!</p>
+                <p class="instruction">You are the Secret Santa for:</p>
+                <div class="receiver-name" id="receiver-name"></div>
+                <p class="message">🎄 Happy gifting! Keep it a secret! 🤫</p>
+            </div>
+            <button id="logout-btn" class="btn secondary">
+                ← Logout
+            </button>
+        </div>
+
+        <!-- Admin Section -->
+        <div id="admin-section" class="section hidden">
+            <h2>🔧 Admin Panel</h2>
+            <p class="hint">Manage the Secret Santa game</p>
+
+            <input type="password" id="admin-password" placeholder="Admin password..." class="input-field">
+
+            <div id="admin-status" class="admin-status">
+                <p>Registered Participants: <span id="admin-participant-count">0</span></p>
+                <p>Game Status: <span id="admin-game-status">Not Started</span></p>
+            </div>
+
+            <div id="participants-list" class="participants-list hidden">
+                <h3>Registered Participants:</h3>
+                <ul id="participants-display"></ul>
+            </div>
+
+            <button id="shuffle-btn" class="btn primary">
+                🎲 Shuffle & Generate Assignments
+            </button>
+
+            <button id="reset-btn" class="btn danger">
+                🗑️ Reset Game (Delete All)
+            </button>
+
+            <div id="admin-message" class="message hidden"></div>
+
+            <button id="back-from-admin-btn" class="btn secondary">
+                ← Back
+            </button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
