@@ -115,6 +115,17 @@ app.get('/api/health', (req, res) => {
     });
 });
 
+// Admin: Verify password (login to admin panel)
+app.post('/api/admin/verify', (req, res) => {
+    const { adminPassword } = req.body;
+
+    if (adminPassword !== config.adminPassword) {
+        return res.status(401).json({ error: 'Invalid admin password' });
+    }
+
+    res.json({ success: true, message: 'Admin access granted' });
+});
+
 // Admin: Add a participant (name + email)
 app.post('/api/admin/add-participant', async (req, res) => {
     try {
@@ -374,13 +385,21 @@ app.get('*', (req, res) => {
 
 // Start server with automatic port finding
 function startServer(port) {
-    const server = app.listen(port, '0.0.0.0', () => {
+    const portNum = parseInt(port, 10);
+    const server = app.listen(portNum, '0.0.0.0', () => {
+        console.log('========================================');
+        console.log(`  ${config.appName}`);
+        console.log('========================================');
+        console.log(`  Environment: ${config.nodeEnv}`);
+        console.log(`  Port: ${portNum}`);
+        console.log(`  URL: http://localhost:${portNum}`);
+        console.log('========================================');
     });
 
     server.on('error', (err) => {
         if (err.code === 'EADDRINUSE') {
-            console.log(`Port ${port} is busy, trying port ${port + 1}...`);
-            startServer(port + 1);
+            console.log(`Port ${portNum} is busy, trying port ${portNum + 1}...`);
+            startServer(portNum + 1);
         } else {
             console.error('Server error:', err);
             process.exit(1);

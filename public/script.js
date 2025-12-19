@@ -1,11 +1,15 @@
 // Secret Santa Frontend JavaScript
 const API_BASE = '';
 
+// Store admin password after successful login
+let currentAdminPassword = null;
+
 // DOM Elements - Sections
 const welcomeSection = document.getElementById('welcome-section');
 const setupSection = document.getElementById('setup-section');
 const loginSection = document.getElementById('login-section');
 const revealSection = document.getElementById('reveal-section');
+const adminLoginSection = document.getElementById('admin-login-section');
 const adminSection = document.getElementById('admin-section');
 
 // Status bar
@@ -36,8 +40,13 @@ const giverName = document.getElementById('giver-name');
 const receiverName = document.getElementById('receiver-name');
 const logoutBtn = document.getElementById('logout-btn');
 
+// Admin Login elements
+const adminLoginPassword = document.getElementById('admin-login-password');
+const adminLoginBtn = document.getElementById('admin-login-btn');
+const adminLoginMessage = document.getElementById('admin-login-message');
+const backFromAdminLoginBtn = document.getElementById('back-from-admin-login-btn');
+
 // Admin elements
-const adminPassword = document.getElementById('admin-password');
 const adminParticipantCount = document.getElementById('admin-participant-count');
 const adminGameStatus = document.getElementById('admin-game-status');
 const addParticipantName = document.getElementById('add-participant-name');
@@ -48,7 +57,7 @@ const participantsDisplay = document.getElementById('participants-display');
 const shuffleBtn = document.getElementById('shuffle-btn');
 const resetBtn = document.getElementById('reset-btn');
 const adminMessage = document.getElementById('admin-message');
-const backFromAdminBtn = document.getElementById('back-from-admin-btn');
+const adminLogoutBtn = document.getElementById('admin-logout-btn');
 
 // Helper Functions
 function showSection(section) {
@@ -56,6 +65,7 @@ function showSection(section) {
     setupSection.classList.add('hidden');
     loginSection.classList.add('hidden');
     revealSection.classList.add('hidden');
+    adminLoginSection.classList.add('hidden');
     adminSection.classList.add('hidden');
     section.classList.remove('hidden');
 }
@@ -182,6 +192,48 @@ async function login() {
     }
 }
 
+// Admin login
+async function adminLogin() {
+    const password = adminLoginPassword.value;
+
+    if (!password) {
+        showMessage(adminLoginMessage, 'Please enter admin password', 'error');
+        return;
+    }
+
+    adminLoginBtn.disabled = true;
+    adminLoginBtn.textContent = 'Verifying...';
+    hideMessage(adminLoginMessage);
+
+    try {
+        const response = await fetch(`${API_BASE}/api/admin/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPassword: password })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || 'Invalid password');
+        }
+
+        // Store admin password for subsequent requests
+        currentAdminPassword = password;
+        adminLoginPassword.value = '';
+
+        // Load admin data and show admin panel
+        await loadAdminData();
+        showSection(adminSection);
+
+    } catch (error) {
+        showMessage(adminLoginMessage, error.message, 'error');
+    } finally {
+        adminLoginBtn.disabled = false;
+        adminLoginBtn.textContent = 'Access Admin Panel';
+    }
+}
+
 // Load admin panel data
 async function loadAdminData() {
     try {
@@ -218,12 +270,11 @@ async function loadAdminData() {
 
 // Add participant (Admin)
 async function addParticipant() {
-    const password = adminPassword.value;
     const name = addParticipantName.value.trim();
     const email = addParticipantEmail.value.trim();
 
-    if (!password) {
-        showMessage(adminMessage, 'Please enter admin password', 'error');
+    if (!currentAdminPassword) {
+        showMessage(adminMessage, 'Session expired. Please login again.', 'error');
         return;
     }
 
@@ -245,7 +296,7 @@ async function addParticipant() {
         const response = await fetch(`${API_BASE}/api/admin/add-participant`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ adminPassword: password, name, email })
+            body: JSON.stringify({ adminPassword: currentAdminPassword, name, email })
         });
 
         const data = await response.json();
@@ -270,10 +321,8 @@ async function addParticipant() {
 
 // Shuffle assignments (Admin)
 async function shuffleAssignments() {
-    const password = adminPassword.value;
-
-    if (!password) {
-        showMessage(adminMessage, 'Please enter admin password', 'error');
+    if (!currentAdminPassword) {
+        showMessage(adminMessage, 'Session expired. Please login again.', 'error');
         return;
     }
 
@@ -289,7 +338,7 @@ async function shuffleAssignments() {
         const response = await fetch(`${API_BASE}/api/shuffle`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ adminPassword: password })
+            body: JSON.stringify({ adminPassword: currentAdminPassword })
         });
 
         const data = await response.json();
@@ -312,10 +361,8 @@ async function shuffleAssignments() {
 
 // Reset game (Admin)
 async function resetGame() {
-    const password = adminPassword.value;
-
-    if (!password) {
-        showMessage(adminMessage, 'Please enter admin password', 'error');
+    if (!currentAdminPassword) {
+        showMessage(adminMessage, 'Session expired. Please login again.', 'error');
         return;
     }
 
@@ -331,7 +378,7 @@ async function resetGame() {
         const response = await fetch(`${API_BASE}/api/reset`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ adminPassword: password })
+            body: JSON.stringify({ adminPassword: currentAdminPassword })
         });
 
         const data = await response.json();
@@ -351,6 +398,15 @@ async function resetGame() {
     }
 }
 
+// Admin logout
+function adminLogout() {
+    currentAdminPassword = null;
+    hideMessage(adminMessage);
+    addParticipantName.value = '';
+    addParticipantEmail.value = '';
+    showSection(welcomeSection);
+}
+
 // Event Listeners
 
 // Welcome section
@@ -363,8 +419,7 @@ goToLoginBtn.addEventListener('click', () => {
 });
 
 adminPanelBtn.addEventListener('click', () => {
-    loadAdminData();
-    showSection(adminSection);
+    showSection(adminLoginSection);
 });
 
 // Setup section
@@ -404,17 +459,22 @@ logoutBtn.addEventListener('click', () => {
     showSection(welcomeSection);
 });
 
+// Admin Login section
+adminLoginBtn.addEventListener('click', adminLogin);
+adminLoginPassword.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') adminLogin();
+});
+backFromAdminLoginBtn.addEventListener('click', () => {
+    hideMessage(adminLoginMessage);
+    adminLoginPassword.value = '';
+    showSection(welcomeSection);
+});
+
 // Admin section
 addParticipantBtn.addEventListener('click', addParticipant);
 shuffleBtn.addEventListener('click', shuffleAssignments);
 resetBtn.addEventListener('click', resetGame);
-backFromAdminBtn.addEventListener('click', () => {
-    hideMessage(adminMessage);
-    adminPassword.value = '';
-    addParticipantName.value = '';
-    addParticipantEmail.value = '';
-    showSection(welcomeSection);
-});
+adminLogoutBtn.addEventListener('click', adminLogout);
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
