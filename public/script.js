@@ -6,7 +6,6 @@ let currentAdminPassword = null;
 
 // DOM Elements - Sections
 const welcomeSection = document.getElementById('welcome-section');
-const setupSection = document.getElementById('setup-section');
 const loginSection = document.getElementById('login-section');
 const revealSection = document.getElementById('reveal-section');
 const adminLoginSection = document.getElementById('admin-login-section');
@@ -17,16 +16,8 @@ const statusBar = document.getElementById('status-bar');
 const participantStatus = document.getElementById('participant-status');
 
 // Welcome elements
-const goToSetupBtn = document.getElementById('go-to-setup-btn');
 const goToLoginBtn = document.getElementById('go-to-login-btn');
 const adminPanelBtn = document.getElementById('admin-panel-btn');
-
-// Setup elements
-const setupEmail = document.getElementById('setup-email');
-const setupPassword = document.getElementById('setup-password');
-const setupBtn = document.getElementById('setup-btn');
-const setupMessage = document.getElementById('setup-message');
-const backFromSetupBtn = document.getElementById('back-from-setup-btn');
 
 // Login elements
 const loginEmail = document.getElementById('login-email');
@@ -62,7 +53,6 @@ const adminLogoutBtn = document.getElementById('admin-logout-btn');
 // Helper Functions
 function showSection(section) {
     welcomeSection.classList.add('hidden');
-    setupSection.classList.add('hidden');
     loginSection.classList.add('hidden');
     revealSection.classList.add('hidden');
     adminLoginSection.classList.add('hidden');
@@ -100,50 +90,6 @@ async function updateStatus() {
         participantStatus.textContent = 'Unable to connect to server';
         statusBar.style.background = 'rgba(255, 0, 0, 0.2)';
         return null;
-    }
-}
-
-// Set password for participant
-async function setPassword() {
-    const email = setupEmail.value.trim();
-    const password = setupPassword.value;
-
-    if (!email) {
-        showMessage(setupMessage, 'Please enter your email', 'error');
-        return;
-    }
-
-    if (!password || password.length < 4) {
-        showMessage(setupMessage, 'Password must be at least 4 characters', 'error');
-        return;
-    }
-
-    setupBtn.disabled = true;
-    setupBtn.textContent = 'Setting up...';
-    hideMessage(setupMessage);
-
-    try {
-        const response = await fetch(`${API_BASE}/api/set-password`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || 'Failed to set password');
-        }
-
-        showMessage(setupMessage, data.message, 'success');
-        setupEmail.value = '';
-        setupPassword.value = '';
-
-    } catch (error) {
-        showMessage(setupMessage, error.message, 'error');
-    } finally {
-        setupBtn.disabled = false;
-        setupBtn.textContent = 'Set Password';
     }
 }
 
@@ -250,7 +196,7 @@ async function loadAdminData() {
 
         if (participantsData.participants && participantsData.participants.length > 0) {
             participantsDisplay.innerHTML = participantsData.participants
-                .map(p => `<li>${p.name} (${p.email}) ${p.hasPassword ? '- Password Set' : '- No Password'}</li>`)
+                .map(p => `<li>${p.name} (${p.email})</li>`)
                 .join('');
             participantsList.classList.remove('hidden');
         } else {
@@ -410,31 +356,12 @@ function adminLogout() {
 // Event Listeners
 
 // Welcome section
-goToSetupBtn.addEventListener('click', () => {
-    showSection(setupSection);
-});
-
 goToLoginBtn.addEventListener('click', () => {
     showSection(loginSection);
 });
 
 adminPanelBtn.addEventListener('click', () => {
     showSection(adminLoginSection);
-});
-
-// Setup section
-setupBtn.addEventListener('click', setPassword);
-setupEmail.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') setupPassword.focus();
-});
-setupPassword.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') setPassword();
-});
-backFromSetupBtn.addEventListener('click', () => {
-    hideMessage(setupMessage);
-    setupEmail.value = '';
-    setupPassword.value = '';
-    showSection(welcomeSection);
 });
 
 // Login section
