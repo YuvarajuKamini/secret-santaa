@@ -32,8 +32,9 @@ mongoose.connect(config.mongoUri)
 
 // Schemas
 const participantSchema = new mongoose.Schema({
-    name: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
+    name: { type: String, required: true },
+    email: { type: String, required: true, unique: true },
+    password: { type: String, default: null }, // null until participant sets it
     assignedTo: { type: String, default: null },
     createdAt: { type: Date, default: Date.now }
 });
@@ -114,76 +115,125 @@ app.get('/api/health', (req, res) => {
     });
 });
 
-// Register new participant
-app.post('/api/register', async (req, res) => {
+// Admin: Add a participant (name + email)
+app.post('/api/admin/add-participant', async (req, res) => {
     try {
-        const { name, password } = req.body;
+        const { adminPassword, name, email } = req.body;
+
+        if (adminPassword !== config.adminPassword) {
+            return res.status(401).json({ error: 'Invalid admin password' });
+        }
 
         if (!name || !name.trim()) {
             return res.status(400).json({ error: 'Name is required' });
+        }
+
+        if (!email || !email.trim()) {
+            return res.status(400).json({ error: 'Email is required' });
+        }
+
+        const cleanName = name.trim();
+        const cleanEmail = email.trim().toLowerCase();
+
+        // Check if email already exists
+        const existing = await Participant.findOne({ email: cleanEmail });
+        if (existing) {
+            return res.status(400).json({ error: 'This email is already registered' });
+        }
+
+        // Check if game already shuffled
+        const game = await Game.findOne();
+        if (game && game.isShuffled) {
+            return res.status(400).json({ error: 'Cannot add participants. The game has already started!' });
+        }
+
+        // Create new participant (password will be set by the participant later)
+        const participant = new Participant({
+            name: cleanName,
+            email: cleanEmail,
+            password: null
+        });
+        await participant.save();
+
+        res.json({
+            success: true,
+            message: `Participant "${cleanName}" added successfully!`
+        });
+
+    } catch (error) {
+        console.error('Add participant error:', error);
+        res.status(500).json({ error: 'Failed to add participant. Please try again.' });
+    }
+});
+
+// Participant: Set password (first time setup)
+app.post('/api/set-password', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        if (!email || !email.trim()) {
+            return res.status(400).json({ error: 'Email is required' });
         }
 
         if (!password || password.length < 4) {
             return res.status(400).json({ error: 'Password must be at least 4 characters' });
         }
 
-        const cleanName = name.trim();
+        const cleanEmail = email.trim().toLowerCase();
 
-        // Check if name already exists
-        const existing = await Participant.findOne({
-            name: { $regex: new RegExp(`^${cleanName}$`, 'i') }
-        });
+        // Find participant by email
+        const participant = await Participant.findOne({ email: cleanEmail });
 
-        if (existing) {
-            return res.status(400).json({ error: 'This name is already registered' });
+        if (!participant) {
+            return res.status(404).json({ error: 'Email not found. Please contact the admin.' });
         }
 
-        // Check if game already shuffled
-        const game = await Game.findOne();
-        if (game && game.isShuffled) {
-            return res.status(400).json({ error: 'Registration is closed. The game has already started!' });
+        if (participant.password) {
+            return res.status(400).json({ error: 'Password already set. Please use login instead.' });
         }
 
-        // Create new participant
-        const participant = new Participant({
-            name: cleanName,
-            password: password
-        });
+        // Set the password
+        participant.password = password;
         await participant.save();
 
         res.json({
             success: true,
-            message: 'Registration successful! You can now login to see your Secret Santa assignment once the game starts.'
+            message: 'Password set successfully! You can now login to see your Secret Santa assignment once the game starts.'
         });
 
     } catch (error) {
-        console.error('Registration error:', error);
-        res.status(500).json({ error: 'Registration failed. Please try again.' });
+        console.error('Set password error:', error);
+        res.status(500).json({ error: 'Failed to set password. Please try again.' });
     }
 });
 
 // Login and reveal assignment
 app.post('/api/login', async (req, res) => {
     try {
-        const { name, password } = req.body;
+        const { email, password } = req.body;
 
-        if (!name || !name.trim()) {
-            return res.status(400).json({ error: 'Please enter your name' });
+        if (!email || !email.trim()) {
+            return res.status(400).json({ error: 'Please enter your email' });
         }
 
         if (!password) {
             return res.status(400).json({ error: 'Please enter your password' });
         }
 
-        const cleanName = name.trim();
+        const cleanEmail = email.trim().toLowerCase();
 
-        // Find participant
-        const participant = await Participant.findOne({
-            name: { $regex: new RegExp(`^${cleanName}$`, 'i') }
-        });
+        // Find participant by email
+        const participant = await Participant.findOne({ email: cleanEmail });
 
         if (!participant) {
-            return res.status(404).json({ error: 'Name not found. Please register first.' });
+            return res.status(404).json({ error: 'Email not found. Please contact the admin.' });
+        }
+
+        if (!participant.password) {
+            return res.status(400).json({
+                error: 'Password not set yet. Please set your password first.',
+                needsPasswordSetup: true
+            });
         }
 
         if (participant.password !== password) {
@@ -280,12 +330,16 @@ app.get('/api/status', async (req, res) => {
     }
 });
 
-// Get list of registered participants (names only)
+// Get list of registered participants (for admin view)
 app.get('/api/participants', async (req, res) => {
     try {
-        const participants = await Participant.find().select('name -_id');
+        const participants = await Participant.find().select('name email password -_id');
         res.json({
-            participants: participants.map(p => p.name)
+            participants: participants.map(p => ({
+                name: p.name,
+                email: p.email,
+                hasPassword: !!p.password
+            }))
         });
     } catch (error) {
         console.error('Participants error:', error);
@@ -318,13 +372,20 @@ app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// Start server
-app.listen(config.port, '0.0.0.0', () => {
-    console.log('========================================');
-    console.log(`  ${config.appName}`);
-    console.log('========================================');
-    console.log(`  Environment: ${config.nodeEnv}`);
-    console.log(`  Port: ${config.port}`);
-    console.log(`  URL: http://localhost:${config.port}`);
-    console.log('========================================');
-});
+// Start server with automatic port finding
+function startServer(port) {
+    const server = app.listen(port, '0.0.0.0', () => {
+    });
+
+    server.on('error', (err) => {
+        if (err.code === 'EADDRINUSE') {
+            console.log(`Port ${port} is busy, trying port ${port + 1}...`);
+            startServer(port + 1);
+        } else {
+            console.error('Server error:', err);
+            process.exit(1);
+        }
+    });
+}
+
+startServer(config.port);

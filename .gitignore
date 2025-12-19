@@ -1,6 +1,11 @@
 # Dependencies
 node_modules/
 
+# Environment variables (keep secrets safe)
+.env
+.env.local
+.env.production
+
 # Logs
 logs/
 *.log
